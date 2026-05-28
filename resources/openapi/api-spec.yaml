@@ -1,0 +1,2290 @@
+openapi: 3.0.3
+info:
+  title: Sample API
+  version: 1.0.0
+
+tags:
+  - name: User Maintenance
+    description: User Maintenance
+
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+
+security:
+  - CookieAuth: []
+
+paths:
+  /v1/users:
+    get:
+      summary: Search users by criteria
+      operationId: findUser
+      tags:
+        - User Maintenance
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: array
+            items:
+              type: string
+          description: Id of the user
+        - in: query
+          name: role
+          schema:
+            type: string
+            items:
+              $ref: '#/components/schemas/UserRole'  
+          description: Role of the user
+        - in: query
+          name: status
+          schema:
+            type: string
+            items:
+              $ref: '#/components/schemas/UserStatus'  
+          description: Status of the user
+        - in: query
+          name: email
+          schema:
+            type: string
+          description: Find user by email address
+        - in: query
+          name: name
+          schema:
+            type: string
+          description: Find user with lastName + firstName contains input name as substring, for any language
+        - in: query
+          name: skip
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of records to skip (offset)
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Results per page, default to 20, maximum is 100
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum: [ID, EMAIL, NAME_EN]          
+          description: Sorting field
+        - in: query
+          name: sortDirection
+          schema:
+            $ref: '#/components/schemas/SortDirection'          
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageResult'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/User'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'   
+    post:
+      summary: Create a new user
+      description: Only users with ADMIN role can create new users.
+      operationId: createUser
+      tags:
+        - User Maintenance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/UserCreation'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden - insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/users/{id}:
+    get:
+      summary: Get an existing user by id
+      operationId: getUserById
+      tags:
+        - User Maintenance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Update an existing user by id.
+      description: Only users with ADMIN role can update users.  Version field is required in the request body for optimistic locking control.
+      operationId: updateUserById
+      tags:
+        - User Maintenance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required:
+                    - version
+                  properties:
+                    version:
+                      type: number
+                - $ref: '#/components/schemas/UserCreation'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden - insufficient role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: User is updated by another process
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+
+  /v1/credential-authentications:
+    post:
+      summary: Authenticate a user with email and password
+      operationId: authenticateUser
+      tags:
+        - User Authentication
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialAuthentication'
+      responses:
+        '200':
+          description: JWT token returned on successful login
+          headers:
+            Set-Cookie:
+              description: HttpOnly cookie containing the JWT. Decode the value with the JwtPayload schema.
+              schema:
+                type: string
+                example: accessToken=<jwt>; Path=/; HttpOnly; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationResponse'
+        '401':
+          description: Unauthorized - Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/google-authentications:
+    post:
+      summary: Authenticate a user who is signed up with google
+      operationId: authenticateGoogleUser
+      tags:
+        - User Authentication
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - token
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - Web
+                    - Android
+                    - iOS
+                token:
+                  type: string
+                  description: Access token or Id token returned from Google
+      responses:
+        '200':
+          description: JWT token returned on successful login
+          headers:
+            Set-Cookie:
+              description: HttpOnly cookie containing the JWT. Decode the value with the JwtPayload schema.
+              schema:
+                type: string
+                example: accessToken=<jwt>; Path=/; HttpOnly; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationResponse'
+        '400':
+          description: Validateion error - Invalid input or Google token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized - Invalid user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/classes:
+    get:
+      summary: List all classes
+      operationId: findClass
+      tags:
+        - Student
+      parameters:
+        - in: query
+          name: grade
+          schema:
+            type: number
+        - in: query
+          name: classNumber
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Class'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/classes/{id}:
+    get:
+      summary: Get class by id
+      operationId: getClassById
+      tags:
+        - Student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Class'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Class with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/students:
+    get:
+      summary: Search students by criteria
+      operationId: findStudent
+      tags:
+        - Student
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: array
+            items:
+              type: string
+          description: Id of the student
+        - in: query
+          name: classId
+          schema:
+            type: string
+          description: Id of the class
+          example: 01A
+        - in: query
+          name: name
+          schema:
+            type: string
+          description: Find student with lastName + firstName contains input name as substring, for any language
+        - in: query
+          name: skip
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of records to skip (offset)
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Results per page, default to 20, maximum is 100
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum: [ID, CLASS_ID, NAME_EN]          
+          description: Sorting field
+        - in: query
+          name: sortDirection
+          schema:
+            $ref: '#/components/schemas/SortDirection'          
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageResult'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Student'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/notices:
+    get:
+      summary: Search ntoices by criteria
+      operationId: findNotice
+      tags:
+        - Notice
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/NoticeStatus'
+          description: Status of the notices
+        - in: query
+          name: forGrade
+          schema:
+            type: array
+            items:
+              type: number
+          description: Find notice with forGrade matches in one of the values
+        - in: query
+          name: forClass
+          schema:
+            type: array
+            items:
+              type: string
+          description: Find notice with forClass matches in one of the values
+        - in: query
+          name: title
+          schema:
+            type: string
+          description: Find notice with title as substring, for any language
+        - in: query
+          name: fromDueAt
+          schema:
+            type: string
+            format: date-time
+          description: Include notices with dueAt on or after this value
+        - in: query
+          name: toDueAt
+          schema:
+            type: string
+            format: date-time
+          description: Include notices with dueAt on or before this value
+        - in: query
+          name: fromDistributedAt
+          schema:
+            type: string
+            format: date-time
+          description: Include notices with distributed on or after this value
+        - in: query
+          name: toDistributedAt
+          schema:
+            type: string
+            format: date-time
+          description: Include notices with distributed on or before this value
+        - in: query
+          name: skip
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of records to skip (offset)
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Results per page, default to 20, maximum is 100
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum: [ID, DUE_AT, TITLE_EN]          
+          description: Sorting field
+        - in: query
+          name: sortDirection
+          schema:
+            $ref: '#/components/schemas/SortDirection'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageResult'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Notice'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'            
+    post:
+      summary: Create a new notice
+      description: Create a new notice for students in specific grade(s).  The notice will be in DRAFT or NEW status after creation, and has to be reviewed by another teacher before distribution.
+      operationId: createNotice
+      tags:
+        - Notice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoticePayload'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized.  Only authenticated users can create letters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.  Only users with TEACHER role and entitled to access the classes can create letters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/notices/{id}:
+    get:
+      summary: Get an existing notice by id
+      description: Get an existing notice by id. Only users with TEACHER role and entitled to access the classes can get notices.
+      operationId: getNoticeById
+      tags:
+        - Notice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+        '401':
+          description: Unauthorized. Only authenticated users can get notices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. Only users with TEACHER role and entitled to access the classes can get notices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Letter with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update an existing letter by id
+      description: Update an existing letter by id.
+      operationId: updateNoticeById
+      tags:
+        - Notice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [version]
+                  properties:
+                    version:
+                      type: number
+                - $ref: '#/components/schemas/NoticePayload'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+        '400':
+          description: Validation error.  Only allows to update title, content, dueAt, forGrade, forClass for letter in DRAFT or NEW status.  Status transition allowed are DRAFT -> NEW, DISTRIBUTED -> RECALLED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.  Only users with TEACHER role and entitled to access the classes can update letters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Letter with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: User is updated by another process
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/notices/{id}/distributions:
+    post:
+      summary: Prepare to distribute a letter to students
+      description: The distribution may or may not start immediately.  Only letters in NEW status can be distributed, and the letter status will be updated to DISTRIBUTED after distribution. Only users with TEACHER role and entitled to access the classes can distribute letters.
+      operationId: distributeNotice
+      tags:
+        - Notice
+      parameters:
+        - name: id
+          description: Id of the letter to be distributed
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: number
+      responses:
+        '200':
+          description: All student letters are created successfully. Letter status is updated to DISTRIBUTED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+        '202':
+          description: Accepted. Letter status is updated to DISTRIBUTING and distribution process is started asynchronously.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+        '400':
+          description: Validation error. Only letters in NEW status can be distributed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized.  Only authenticated users can create letters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.  Only users with TEACHER role and entitled to access the classes can create letters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The letter is updated by another process
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/notices/{id}/recalls:
+    post:
+      summary: Recall a notice that is already distributed
+      description: Recall a notice that is already distributed to students
+      operationId: recallNotice
+      tags:
+        - Notice
+      parameters:
+        - name: id
+          description: Id of the letter to be distributed
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: number
+      responses:
+        '200':
+          description: All student letters are created successfully. Letter status is updated to RECALLED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+        '400':
+          description: Validation error. Only letters in DISTRIBUTED status can be recalled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized.  Only authenticated users can create letters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.  Only users with TEACHER role and entitled to access the classes can create letters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The letter is updated by another process
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/letters:
+    get:
+      summary: Find letters by criteria
+      description: Search letters by criteria.  For users with PARENT or STUDENT role, only letters for their accessible students will be returned.  For users with TEACHER role, only letters for their accessible classes will be returned.
+      operationId: findLetter
+      tags:
+        - Letter
+      parameters:
+        - name: noticeId
+          description: Filter by one or more notice IDs
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: studentId
+          description: Filter by one or more student IDs
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: status
+          description: Filter by one or more letter statuses
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/LetterStatus'
+        - name: fromCreatedAt
+          description: Filter by letters created after or at this timestamp
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: toCreatedAt
+          description: Filter by letters created before or at this timestamp
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: skip
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of records to skip (offset)
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Maximum number of records to return
+      responses:
+        '200':
+          description: Page of letters matching the criteria
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageResult'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Letter'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/letters/{id}:
+    get:
+      summary: Get an existing letter by id
+      description: Get an existing letter by id. Only users with TEACHER, PARENT or STUDENT role can get letter.
+      operationId: getLetterById
+      tags:
+        - Letter
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Letter'
+        '401':
+          description: Unauthorized. Only authenticated users can get letters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. Only users with TEACHER, PARENT or STUDENT role can get letter.  For PARENT or STUDENT users, they must be entitled to access the student of the letter.  For TEACHER users, entitlement to class of student of the letter is required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Letter with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Update an existing letter by id.
+      description: Only users with PARENT and STUDENT role can update letters and only status can be updated.  Version field is required in the request body for optimistic locking control.
+      operationId: updateLetterById
+      tags:
+        - Letter
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [version, status]
+                  properties:
+                    version:
+                      type: number
+                    status:
+                      $ref: '#/components/schemas/LetterStatus'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Letter'
+        '400':
+          description: Validation error.  Only allow changing status from UNREAD to [READ, ACKNOWLEDGED], or READ to ACKNOWLEDGED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized.  User must be authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden - insufficient role or user is not entitled to student of the letter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Letter with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Letter is updated by another process
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/activities:
+    get:
+      summary: Find activities by criteria
+      description: Search activities by criteria.
+      operationId: findActivity
+      tags:
+        - Activity
+      parameters:
+        - name: status
+          description: Filter by one or more activity status
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/ActivityStatus'
+        - name: forGrade
+          description: Filter by grade. Mutually exclusive with `forClass`.
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: number
+        - name: forclass
+          description: Filter by class. Mutually exclusive with `forGrade`.
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: studentIds
+          description: Filter by student ids
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: fromStartDate
+          description: Include activities with startDate on or after this value
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: toEndDate
+          description: Include activities with endDate on or before this value
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: skip
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of records to skip (offset)
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Maximum number of records to return
+      responses:
+        '200':
+          description: Page of activities matching the criteria
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageResult'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          allOf:
+                            - $ref: '#/components/schemas/Activity'
+                            - type: object
+                              properties:
+                                withParticipation:
+                                  type: boolean
+                                  nullable: true
+                                  description: null if not search by studentIds, otherwise true if participation is found for the activity and any of the studentIds
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.  For users with PARENT or STUDENT role, only activities with class / grade for their accessible students will be returned.  For users with TEACHER role, only activies for their accessible classes will be returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'    
+    post:
+      summary: Create a new activity
+      description: Create a new activity for students in specific grade(s) or class(es).  Both startDate and endDate must be further date with endDate on or after startDate.  The activity will be in DRAFT or CONFIRMED status after creation
+      operationId: createActivity
+      tags:
+        - Activity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityPayload'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized.  Only authenticated users can create activities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.  Only users with TEACHER role and entitled to access the classes can create activities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/activities/{id}:
+    get:
+      summary: Get an existing activity by id
+      description: Get an existing activity by id. Only users with TEACHER, PARENT or STUDENT role can get letter.
+      operationId: getActivityById
+      tags:
+        - Activity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '401':
+          description: Unauthorized. Only authenticated users can get activities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden. For users with PARENT or STUDENT role, the found activity must be with class / grade for their accessible students.  For users with TEACHER role, the found activity must be with class accessible by the teacher.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Activity with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'  
+    put:
+      summary: Update an existing activity by id.
+      description: Update an activity for students in specific grade(s) or class(es).  Both startDate and endDate must be further date with endDate on or after startDate.  For DRAFT activity, all fields can be updated and no limitation in status change.  For CONFIRMED activity, either change status to CANCELLED only or no change in status.  Not allowed to modify a CANCELLED activity 
+      operationId: updateActivityById
+      tags:
+        - Activity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [version]
+                  properties:
+                    version:
+                      type: number
+                - $ref: '#/components/schemas/ActivityPayload'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '400':
+          description: Validation error. 
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized.  User must be authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.  Only user with TEACHER role can update activity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Activity with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Activity is updated by another process
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/participations:
+    get:
+      summary: Find activities by criteria
+      description: Search activity participations by criteria.
+      operationId: findParticipation
+      tags:
+        - Activity Participation
+      parameters:
+        - name: status
+          description: Filter by one or more participation status
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/ParticipationStatus'
+        - name: studentIds
+          description: Filter by student ids
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: activityIds
+          description: Filter by activity ids
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: activityCategories
+          description: Filter by activity categories
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/ActivityCategory'
+        - name: activityFromStartDate
+          description: Include activities with startDate on or after this value
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: activityToStartDate
+          description: Include activities with endDate on or before this value
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time              
+        - in: query
+          name: skip
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of records to skip (offset)
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Maximum number of records to return
+      responses:
+        '200':
+          description: Page of activities matching the criteria
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageResult'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Participation'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.  For users with PARENT or STUDENT role, only activities with class / grade for their accessible students will be returned.  For users with TEACHER role, only activies for their accessible classes will be returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'      
+    post:
+      summary: Create a new activity participation
+      description: Confirm enrollment of an activity by parent or student.  The class or grade of the activity must match with the class of the student, activity must not be started yet and max number of participant is not reached.  The activity participant will be in ENROLLED status after creation
+      operationId: createActivityParticipation
+      tags:
+        - Activity Participation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, activityId]
+              properties:
+                studentId:
+                  type: string
+                activityId:
+                  type: string
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Participation'
+        '400':
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized.  Only authenticated users can create activities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden.  Only users with PARENT or STUDENT role with entitlement to input student can create activities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/participations/{id}:
+    get:
+      summary: Get an existing activity participation by id.
+      description: The caller must be entitled to access the student of the activity particiation
+      operationId: getParticipationById
+      tags:
+        - Activity Participation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Participation'
+        '401':
+          description: Unauthorized.  User must be authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden - insufficient role or user is not entitled to student of the activity participation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Activity participation with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'  
+    put:
+      summary: Update an existing activity participation by id.
+      description: Only users with STUDENT role can update participations and only attendedAt can be updated.  Version field is required in the request body for optimistic locking control.
+      operationId: updateParticipationById
+      tags:
+        - Activity Participation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [version, status]
+                  properties:
+                    version:
+                      type: number
+                    status:
+                      $ref: '#/components/schemas/ParticipationStatus'
+                    attendedAt:
+                      type: string
+                      format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Participation'
+        '400':
+          description: Validation error. Can change status from ENROLLED to ATTENDED.  AttendedAt can only be updated when status is updated to ATTENDED, and attendedAt must be after activity startDate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized.  User must be authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden - insufficient role or user is not entitled to student of the activity participation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Activity participation with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Activity participation is updated by another process
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Delete an existing activity participation by id.
+      description: Only users with STUDENT role can delete participations.
+      operationId: deleteParticipationById
+      tags:
+        - Activity Participation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [version]
+                  properties:
+                    version:
+                      type: number
+      responses:
+        '204':
+          description: No Content - participation deleted successfully
+        '401':
+          description: Unauthorized.  User must be authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden - insufficient role or user is not entitled to student of the activity participation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Activity participation with input id is not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Activity participation is updated by another process
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    CookieAuth:
+      type: apiKey
+      in: cookie
+      name: accessToken
+  schemas:
+    Error:
+      type: object
+      required: [id, code, message]
+      properties:
+        id:
+          type: string
+          description: Unique id across request
+        code:
+          type: string
+        parameter:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+
+    Auditible:
+      type: object
+      required: [createdBy, createdAt, updatedBy, updatedAt, version]
+      properties:
+        createdBy:
+          $ref: '#/components/schemas/SimpleUser'
+        createdAt:
+          type: string
+          format: date-time
+          description: Create datetime
+        updatedBy:
+          $ref: '#/components/schemas/SimpleUser'
+        updatedAt:
+          type: string
+          format: date-time
+          description: Create datetime
+        version:
+          type: number
+
+    MultiLanguageName:
+      type: object
+      description: Name in multiple languages. At least one language is required, and the maximum length of each language field is 200 characters.
+      additionalProperties: false
+      anyOf:
+        - type: object
+          required: [en]
+          properties:
+            en:
+              type: string
+              minLength: 1
+              maxLength: 200
+            zhHant:
+              type: string
+              minLength: 1
+              maxLength: 200
+            zhHans:
+              type: string
+              minLength: 1
+              maxLength: 200
+        - type: object
+          required: [zhHant]
+          properties:
+            en:
+              type: string
+              minLength: 1
+              maxLength: 200
+            zhHant:
+              type: string
+              minLength: 1
+              maxLength: 200
+            zhHans:
+              type: string
+              minLength: 1
+              maxLength: 200
+        - type: object
+          required: [zhHans]
+          properties:
+            en:
+              type: string
+              minLength: 1
+              maxLength: 200
+            zhHant:
+              type: string
+              minLength: 1
+              maxLength: 200
+            zhHans:
+              type: string
+              minLength: 1
+              maxLength: 200
+
+    SortDirection:
+      type: string
+      description: Sorting direction, ascending or descending
+      enum: [ASC, DSC]
+
+    PageResult:
+      type: object
+      required: [total, skip, limit]
+      properties:
+        total:
+          type: integer
+          description: Total number of matching records across all pages
+        skip:
+          type: integer
+          description: Number of records skipped (offset)
+        limit:
+          type: integer
+          description: Maximum number of records returned in this page
+
+    MultiLanguageText:
+      type: object
+      description: Text in multiple languages. At least one language is required, and the maximum length of each language field is unlimited.
+      additionalProperties: false
+      anyOf:
+        - type: object
+          required: [en]
+          properties:
+            en:
+              type: string
+              minLength: 1
+            zhHant:
+              type: string
+              minLength: 1
+            zhHans:
+              type: string
+              minLength: 1
+        - type: object
+          required: [zhHant]
+          properties:
+            en:
+              type: string
+              minLength: 1
+            zhHant:
+              type: string
+              minLength: 1
+            zhHans:
+              type: string
+              minLength: 1
+        - type: object
+          required: [zhHans]
+          properties:
+            en:
+              type: string
+              minLength: 1
+            zhHant:
+              type: string
+              minLength: 1
+            zhHans:
+              type: string
+              minLength: 1
+
+    UserRole:
+      type: string
+      description: Role of the user
+      enum: [ADMIN, TEACHER, STUDENT, PARENT]
+    UserStatus:
+      type: string
+      description: Status of the user
+      enum: [ACTIVE, INACTIVE, SUSPEND]
+
+    TeacherEntitlement:
+      type: object
+      description: Entitlement for TEACHER role. isForAllClasses=true grants access to all classes; isForAllClasses=false restricts to classIds. Cross-field rule (isForAllClasses=false requires non-empty classIds) is enforced at the domain layer.
+      required: [isForAllClasses, classIds, studentIds]
+      properties:
+        isForAllClasses:
+          type: boolean
+        classIds:
+          type: array
+          items:
+            type: string
+          description: List of class IDs the teacher has access to. Non-empty when isForAllClasses=false.
+        studentIds:
+          type: array
+          items:
+            type: string
+          maxItems: 0
+
+    StudentEntitlement:
+      type: object
+      description: Entitlement for STUDENT role. Must reference exactly one student.
+      required: [isForAllClasses, classIds, studentIds]
+      properties:
+        isForAllClasses:
+          type: boolean
+          enum: [false]
+        classIds:
+          type: array
+          items:
+            type: string
+          maxItems: 0
+        studentIds:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 1
+
+    ParentEntitlement:
+      type: object
+      description: Entitlement for PARENT role. Can reference one or two students.
+      required: [isForAllClasses, classIds, studentIds]
+      properties:
+        isForAllClasses:
+          type: boolean
+          enum: [false]
+        classIds:
+          type: array
+          items:
+            type: string
+          maxItems: 0
+        studentIds:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 2
+
+    SimpleUser:
+      type: object
+      required: [email, firstName, lastName]
+      properties:
+        email:
+          type: string
+          format: email
+          description: Email address of user.  Unique among all users
+        firstName:
+          $ref: '#/components/schemas/MultiLanguageName'
+        lastName:
+          $ref: '#/components/schemas/MultiLanguageName'
+    UserCreation:
+      type: object
+      allOf:
+        - type: object        
+          required: [role, status]
+          properties:
+            role:
+              $ref: '#/components/schemas/UserRole'
+            status:
+              $ref: '#/components/schemas/UserStatus'
+            entitlement:
+              description: Null for ADMIN role; role-specific entitlement for all other roles.
+              nullable: true
+              oneOf:
+                - $ref: '#/components/schemas/TeacherEntitlement'
+                - $ref: '#/components/schemas/StudentEntitlement'
+                - $ref: '#/components/schemas/ParentEntitlement'
+        - $ref: '#/components/schemas/SimpleUser'
+    User:
+      type: object
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+        - $ref: '#/components/schemas/UserCreation'
+        - $ref: '#/components/schemas/Auditible'
+
+    AuthenticationStatus:
+      type: string
+      enum: [SUCCESS, CHANGE_PASSWORD_ONLY]
+
+    CredentialAuthentication:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    AuthenticationResponse:
+      type: object
+      required: [status, menuItem, entitlementStudents]
+      properties:
+        status:
+          $ref: '#/components/schemas/AuthenticationStatus'
+        entitlementStudents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Student'
+        menuItem:
+          type: array
+          items:
+            type: string
+        lastLoginDatetime:
+          type: string
+          format: date-time
+          description: Last login datetime, returned when status is SUCCESS
+
+    JwtPayload:
+      type: object
+      required: [userId, email, firstName, lastName, role, status, menuItemId]
+      properties:
+        userId:
+          type: string
+        email:
+          type: string
+          format: email
+        firstName:
+          $ref: '#/components/schemas/MultiLanguageName'
+        lastName:
+          $ref: '#/components/schemas/MultiLanguageName'
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        entitlement:
+          nullable: true
+          oneOf:
+            - $ref: '#/components/schemas/TeacherEntitlement'
+            - $ref: '#/components/schemas/StudentEntitlement'
+            - $ref: '#/components/schemas/ParentEntitlement'
+        menuItemId:
+          type: array
+          items:
+            type: string
+        grades:
+          type: array
+          items:
+            type: integer
+          description: Accessible grade numbers. Present for TEACHER role only.
+
+    Class:
+      type: object
+      required: [id, grade, classNumber]
+      properties:
+        id:
+          type: string
+          description: grade formatted to two digits with leading zero + class number
+        grade:
+          type: number
+          description: Grade of the class, from 1 to 12
+        classNumber:
+          type: string
+          maxLength: 1
+          description: Class number, from A to Z
+
+    Student:
+      type: object
+      allOf:
+        - type: object
+          required: [id, lastName, firstName, classId, studentNumber]
+          properties:
+            id:
+              type: string
+              description: Id of the student
+            classId:
+              type: string
+              description: Id of the class
+            studentNumber:
+              type: number
+            firstName:
+              $ref: '#/components/schemas/MultiLanguageName'
+            lastName:
+              $ref: '#/components/schemas/MultiLanguageName'
+        - $ref: '#/components/schemas/Auditible'
+
+    NoticeStatus:
+      type: string
+      enum: [DRAFT, NEW, DISTRIBUTING, DISTRIBUTED, RECALLED]
+
+    NoticePayloadBase:
+      type: object
+      required: [title, content, dueAt, isAcknowledgementRequired, status]
+      properties:
+        title:
+          $ref: '#/components/schemas/MultiLanguageName'
+        content:
+          $ref: '#/components/schemas/MultiLanguageText'
+        dueAt:
+          type: string
+          format: date-time
+        isAcknowledgementRequired:
+          type: boolean
+          description: Whether parent acknowledgement is required for the letter
+        status:
+          $ref: '#/components/schemas/NoticeStatus'
+    NoticePayloadForGrade:
+      allOf:
+        - $ref: '#/components/schemas/NoticePayloadBase'
+        - type: object
+          required: [forGrade]
+          properties:
+            forGrade:
+              type: array
+              description: Grade to distribute the letter to. For example, if forGrade=[1,2], the letter will be distributed to students in grade 1 and grade 2. If forGrade is empty, the letter will be distributed to all students regardless of grade.  Either forGrade or forClass must be specified
+              items:
+                type: number
+                format: int32
+              minItems: 1
+    NoticePayloadForClass:
+      allOf:
+        - $ref: '#/components/schemas/NoticePayloadBase'
+        - type: object
+          required: [forClass]
+          properties:
+            forClass:
+              type: array
+              items:
+                type: string
+                description: Class id, which is grade formatted to two digits with leading zero + class number. For example, 1A class has id "01A".  If forClass is specified, the letter will only be distributed to students in the specified class(es)..  Either forGrade or forClass must be specified
+              minItems: 1
+    NoticePayload:
+      type: object
+      oneOf:
+        - $ref: '#/components/schemas/NoticePayloadForGrade'
+        - $ref: '#/components/schemas/NoticePayloadForClass'
+
+    Notice:
+      type: object
+      allOf:
+        - type: object
+          required: [id, status]
+          properties:
+            id:
+              type: string
+            distributedBy:
+              type: string
+              description: Id of the user who distributes the letter
+            distributedAt:
+              type: string
+              format: date-time
+              description: Timestamp of when the letter was distributed
+        - $ref: '#/components/schemas/NoticePayload'
+        - $ref: '#/components/schemas/Auditible'
+
+    LetterStatus:
+      type: string
+      enum: [UNREAD, READ, ACKNOWLEDGED]
+    Letter:
+      description: Letter distributed to a student
+      type: object
+      allOf:
+        - type: object
+          required: [id, noticeId, studentId, title, content, status]
+          properties:
+            id:
+              description: Unique id of the letter
+              type: string
+            noticeId:
+              description: Id of the Notice
+              type: string
+            title:
+              $ref: '#/components/schemas/MultiLanguageName'
+            content:
+              $ref: '#/components/schemas/MultiLanguageText'
+            studentId:
+              description: Id of the student
+              type: string
+            acknowledgedAt:
+              description: Timestamp of when the letter was acknowledged by student's parent, null if not acknowledged yet
+              type: string
+              format: date-time
+            acknowledgedBy:
+              description: User who acknowledged the letter on behalf of the student, null if not acknowledged yet
+              $ref: '#/components/schemas/SimpleUser'
+            status:
+              description: Status of the letter for the student
+              $ref: '#/components/schemas/LetterStatus'
+        - $ref: '#/components/schemas/Auditible'
+
+    ActivityCategory:
+      type: string
+      enum: [SPORTS, ACADEMIC, ARTISTIC, MUSIC, SERVICE, TECHNOLOGY]
+
+    ActivityStatus:
+      type: string
+      enum: [DRAFT, CONFIRMED, CANCELLED]
+
+    ParticipationStatus:
+      type: string
+      enum: [ENROLLED, ATTENDED]
+
+    ActivityPayloadBase:
+      type: object
+      required: [category, description, detail, venue, startDate, endDate, status]
+      properties:
+        category:
+          $ref: '#/components/schemas/ActivityCategory'
+        description:
+          $ref: '#/components/schemas/MultiLanguageName'
+        venue:
+          $ref: '#/components/schemas/MultiLanguageName'
+        detail:
+          $ref: '#/components/schemas/MultiLanguageText'
+        maxNumOfParticipant:
+          description: Maximum number of participants allowed.  No limit when value is not provided
+          type: number
+        startDate:
+          description: Start date of the activity
+          type: string
+          format: date-time
+        endDate:
+          description: End date of the activity
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/ActivityStatus'
+
+    ActivityPayloadForGrade:
+      allOf:
+        - $ref: '#/components/schemas/ActivityPayloadBase'
+        - type: object
+          required: [forGrade]
+          properties:
+            forGrade:
+              type: array
+              description: Specify the grade of student who can participate this activity 
+              items:
+                type: number
+                format: int32
+              minItems: 1
+    ActivityPayloadForClass:
+      allOf:
+        - $ref: '#/components/schemas/ActivityPayloadBase'
+        - type: object
+          required: [forClass]
+          properties:
+            forClass:
+              type: array
+              items:
+                type: string
+                description: Class id, which is grade formatted to two digits with leading zero + class number. For example, 1A class has id "01A".  If forClass is specified, students in the specified class(es) can participate the activity.  Either forGrade or forClass must be specified
+              minItems: 1
+    ActivityPayload:
+      type: object
+      oneOf:
+        - $ref: '#/components/schemas/ActivityPayloadForGrade'
+        - $ref: '#/components/schemas/ActivityPayloadForClass'
+
+    Activity:
+      type: object
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+        - $ref: '#/components/schemas/ActivityPayload'
+        - $ref: '#/components/schemas/Auditible'
+
+
+    Participation:
+      description: Activity participation
+      type: object
+      allOf:
+        - type: object
+          required: [id, activityId, studentId, status, activity]
+          properties:
+            id:
+              description: Unique id of the activity participation
+              type: string
+            activityId:
+              description: Id of the activity
+              type: string
+            studentId:
+              description: Id of the student
+              type: string
+            attendedAt:
+              description: Timestamp of when the student attend the activity
+              type: string
+              format: date-time
+            status:
+              description: Status of the participation.
+              $ref: '#/components/schemas/ParticipationStatus'
+            activity:
+              description: Full activity details for this participation
+              $ref: '#/components/schemas/Activity'
+        - $ref: '#/components/schemas/Auditible'

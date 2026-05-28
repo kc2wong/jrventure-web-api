@@ -1,0 +1,10 @@
+*.js
+!jest.config.js
+*.d.ts
+node_modules
+dist
+
+src/__generated__
+.env
+.claude
+claude.md
