@@ -1,5 +1,5 @@
 import { toMultiLanguageName, toMultiLanguageText } from '@mapper/multilang-mapper.ts';
-import type { letter as Letter, simpleUser as SimpleUser } from '@openapi/schemas/index.ts';
+import type { Letter, SimpleUser } from '@openapi/schemas/index.ts';
 import type { Letter as BackendLetter, Notice as BackendNotice } from '@openapi-client/api.ts';
 
 export const toLetter = (

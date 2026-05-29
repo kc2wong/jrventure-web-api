@@ -1,5 +1,5 @@
 import { toMultiLanguageName, toMultiLanguageText } from '@mapper/multilang-mapper.ts';
-import type { notice as Notice, simpleUser as SimpleUser } from '@openapi/schemas/index.ts';
+import type { Notice, SimpleUser } from '@openapi/schemas/index.ts';
 import type { Notice as BackendNotice } from '@openapi-client/api.ts';
 
 export const toNotice = (backendNotice: BackendNotice, userMap: Map<string, SimpleUser>): Notice => {

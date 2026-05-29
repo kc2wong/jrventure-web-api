@@ -1,5 +1,5 @@
 import { toMultiLanguageName } from '@mapper/multilang-mapper.ts';
-import type { simpleUser as SimpleUser, user as User, userCreation as UserCreation } from '@openapi/schemas/index.ts';
+import type { SimpleUser, User, UserCreation } from '@openapi/schemas/index.ts';
 import type {
   MultiLanguageName as BackendMultiLanguageName,
   User as BackendUser,

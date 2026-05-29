@@ -56,30 +56,6 @@ const makeCleanupHook = (schemasDir: string, brokenFiles: string[]) => ({
   },
 });
 
-const clientFunctions = [
-  'findUser', 'createUser', 'getUserById', 'updateUserById',
-  'authenticateUser', 'authenticateGoogleUser',
-  'findClass', 'findStudent',
-  'findNotice', 'createNotice', 'getNoticeById', 'updateNoticeById', 'distributeNotice',
-  'findLetter', 'getLetterById', 'updateLetterById',
-  'findActivity', 'createActivity', 'getActivityById', 'updateActivityById',
-  'getParticipationById', 'updateParticipationById', 'deleteParticipationById',
-  'findParticipation', 'createActivityParticipation',
-];
-
-const makeClientApiHook = (clientDir: string) => ({
-  afterAllFilesWrite: () => {
-    const content = [
-      '// Auto-generated wrapper — do not edit manually.',
-      'export type * from \'./index.schemas\';',
-      'import { getSampleAPI } from \'./index\';',
-      `export const { ${clientFunctions.join(', ')} } = getSampleAPI();`,
-      '',
-    ].join('\n');
-    writeFileSync(resolve(clientDir, 'api.ts'), content, 'utf8');
-  },
-});
-
 export default defineConfig({
   openapi: {
     input: {
@@ -94,11 +70,9 @@ export default defineConfig({
       override: {
         zod: {
           coerce: { query: ['number', 'boolean'] },
-          generateReusableSchemas: true,
         },
       },
     },
-    hooks: makeCleanupHook(resolve('./src/__generated__/openapi/schemas'), bffBrokenFiles),
   },
 
   'openapi-client': {
@@ -117,6 +91,5 @@ export default defineConfig({
         },
       },
     },
-    hooks: makeClientApiHook(resolve('./src/__generated__/openapi-client')),
   },
 });

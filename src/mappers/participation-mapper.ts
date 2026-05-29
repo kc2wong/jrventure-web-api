@@ -1,5 +1,5 @@
 import { toActivity } from '@mapper/activity-mapper.ts';
-import type { participation as Participation, simpleUser as SimpleUser } from '@openapi/schemas/index.ts';
+import type { Participation, SimpleUser } from '@openapi/schemas/index.ts';
 import type { Activity as BackendActivity, Participation as BackendParticipation } from '@openapi-client/api.ts';
 
 export const toParticipation = (

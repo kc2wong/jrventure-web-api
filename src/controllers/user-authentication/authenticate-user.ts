@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { toMultiLanguageName } from '@mapper/multilang-mapper.ts';
 import { AuthenticateUserBody, AuthenticateUserResponse } from '@openapi/index.ts';
-import type { jwtPayload as JwtPayload, student as Student, userRole as UserRole } from '@openapi/schemas/index.ts';
+import type { JwtPayload, Student, UserRole } from '@openapi/schemas/index.ts';
 import {
   authenticateUser as authenticateBackendUser,
   findClass as findBackendClass,
