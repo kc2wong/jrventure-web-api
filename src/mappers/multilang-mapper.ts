@@ -1,4 +1,4 @@
-import type { multiLanguageName as MultiLanguageName, multiLanguageText as MultiLanguageText } from '@openapi/schemas/index.ts';
+import type { MultiLanguageName, MultiLanguageText } from '@openapi/schemas/index.ts';
 import type {
   MultiLanguageName as BackendMultiLanguageName,
   MultiLanguageText as BackendMultiLanguageText,
