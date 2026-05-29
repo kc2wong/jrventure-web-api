@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 
-import type { jwtPayload as JwtPayload } from '@openapi/schemas/index.ts';
+import type { JwtPayload } from '@openapi/schemas/index.ts';
 import type { JwtPayload as BackendJwtPayload } from '@openapi-client/api.ts';
 
 const JWT_SECRET = process.env['JWT_SECRET'] ?? 'supersecret';

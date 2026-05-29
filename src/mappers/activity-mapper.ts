@@ -1,5 +1,5 @@
 import { toMultiLanguageName, toMultiLanguageText } from '@mapper/multilang-mapper.ts';
-import type { activity as Activity, simpleUser as SimpleUser } from '@openapi/schemas/index.ts';
+import type { Activity, SimpleUser } from '@openapi/schemas/index.ts';
 import type { Activity as BackendActivity } from '@openapi-client/api.ts';
 
 type WithParticipation = { withParticipation?: boolean | null };
